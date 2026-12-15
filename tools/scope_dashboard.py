@@ -137,7 +137,7 @@ VOLUME_VAR = {
     "current": {"selected": False, "text": "Volume 1", "value": "Volume 1"},
     "datasource": {"type": "prometheus", "uid": "${datasource}"},
     "definition": 'label_values(raidTotalSize{job="snmp", host=~"$host"}, raidName)',
-    "description": "Volume (or storage pool) shown in the storage pie chart.",
+    "description": "Volume shown in the storage pie chart (storage pools are left out).",
     "hide": 0,
     "includeAll": False,
     "label": "Volume:",
@@ -179,6 +179,10 @@ def fix_dashboard(dash):
     names = [v["name"] for v in dash["templating"]["list"]]
     if "volume" not in names:
         dash["templating"]["list"].insert(names.index("host") + 1, VOLUME_VAR)
+    for v in dash["templating"]["list"]:
+        if v["name"] == "volume":  # offer volumes only, not "Storage Pool N"
+            v["regex"] = "/^Volume/"
+            v["description"] = VOLUME_VAR["description"]
 
 
 def fix_panel(p):

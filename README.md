@@ -69,6 +69,8 @@ If the checkbox *is* ticked, do the following:
 
 4. Edit the `snmp.yml` file and replace the `snmpv3_password_placeholder` and `snmp_priv_password_placeholder` with the passwords you just picked. Keep the quotation marks around the password.
 
+`snmp.yml` asks the NAS only for what the dashboard shows: interfaces, disks, volumes, memory, system status, UPS and active sessions. That keeps each scrape short, which matters most for an additional NAS read over the network. It is made by `tools/trim_snmp.py` from the full generator output, which also has SMART attributes, iSCSI LUNs, storage/space I/O, load average, swap and the rest of the UPS tables. If you build your own panels on those, the full file is in this repository's history: `git show 51323da:snmp.yml > snmp.yml` (then put your passwords in again). After you change the dashboard, `python3 tools/trim_snmp.py` rebuilds the trimmed file from it and keeps your passwords.
+
 ### Prometheus
 
 Edit `prometheus.yml` and replace the `your_real_host_ip` placeholder with your own local NAS IP (for example 192.168.1.10). Do not add any port number after it, just the IP address is enough.

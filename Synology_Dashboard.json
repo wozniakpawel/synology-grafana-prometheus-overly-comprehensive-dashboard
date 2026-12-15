@@ -6874,7 +6874,7 @@
           "uid": "${datasource}"
         },
         "definition": "label_values(raidTotalSize{job=\"snmp\", host=~\"$host\"}, raidName)",
-        "description": "Volume (or storage pool) shown in the storage pie chart.",
+        "description": "Volume shown in the storage pie chart (storage pools are left out).",
         "hide": 0,
         "includeAll": false,
         "label": "Volume:",
@@ -6887,7 +6887,7 @@
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 1,
-        "regex": "",
+        "regex": "/^Volume/",
         "skipUrlSync": false,
         "sort": 1,
         "type": "query"
