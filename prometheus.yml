@@ -35,7 +35,8 @@ scrape_configs:
         labels:
           host: primary
       # Additional NAS: its SNMP is read by this NAS's snmp-exporter over the
-      # network. It must use the same SNMPv3 user and passwords as in snmp.yml.
+      # network. Over a slow or remote link the SNMP walk can take 5-10 s: if the
+      # target flaps, give this job scrape_interval: 30s and scrape_timeout: 25s. It must use the same SNMPv3 user and passwords as in snmp.yml.
       # - targets: ['192.168.1.2']
       #   labels:
       #     host: secondary
