@@ -1,31 +1,57 @@
-version: "3.9"
+# Main NAS: Grafana, Prometheus and every exporter.
+# Prometheus here also scrapes any additional NAS (see additional-nas/compose.yaml
+# and the commented targets in prometheus.yml), so nothing is written to the
+# disks of the other NAS.
+#
+# Image versions are pinned so an update never happens by surprise. To update,
+# change the tag, then rebuild the project in Container Manager.
 
 services:
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: Grafana
+    hostname: grafana
+    networks:
+      - grafana_net
+    mem_limit: 512m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    user: user_id:group_id
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
+    ports:
+      - 3340:3000
+    volumes:
+      - ./grafana:/var/lib/grafana:rw
+    environment:
+      TZ: Europe/London
+    restart: unless-stopped
+
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:v3.17.0
     command:
       - '--storage.tsdb.retention.time=60d'
       - '--config.file=/etc/prometheus/prometheus.yml'
     container_name: Prometheus
     hostname: prometheus
     networks:
+      - grafana_net
       - prometheus_net
     mem_limit: 1g
     cpu_shares: 768
     security_opt:
-      - no-new-privileges=true
+      - no-new-privileges:true
     user: user_id:group_id
     healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:9090/ || exit 1
-    ports:
-      - 9090:9090
+      test: wget --no-verbose --tries=1 --spider http://localhost:9090/-/healthy || exit 1
     volumes:
       - ./prometheus:/prometheus:rw
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
     restart: unless-stopped
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.13.1
     command:
       - --collector.disable-defaults
       - --collector.stat
@@ -43,15 +69,15 @@ services:
     mem_reservation: 64m
     cpu_shares: 512
     security_opt:
-      - no-new-privileges=true
+      - no-new-privileges:true
     read_only: true
     user: user_id:group_id
     healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:9100/
+      test: wget --no-verbose --tries=1 --spider http://localhost:9100/ || exit 1
     restart: unless-stopped
 
   snmp-exporter:
-    image: prom/snmp-exporter:latest
+    image: prom/snmp-exporter:v0.31.0
     command:
       - '--config.file=/etc/snmp_exporter/snmp.yml'
     container_name: SNMP_Exporter
@@ -72,7 +98,7 @@ services:
     restart: unless-stopped
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:0.54.0
+    image: ghcr.io/google/cadvisor:0.61.1
     command:
       - '--docker_only=true'
     container_name: cAdvisor
@@ -83,7 +109,7 @@ services:
     mem_reservation: 64m
     cpu_shares: 512
     security_opt:
-      - no-new-privileges=true
+      - no-new-privileges:true
     read_only: true
     volumes:
       - /:/rootfs:ro
@@ -92,19 +118,33 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
 
+  # Built on the NAS from the speedtest-exporter folder (upload it next to this
+  # file). It replaces ghcr.io/aaronmwelborn/speedtest_exporter, which no longer
+  # works ("could not fetch user information: EOF"), and keeps its metric names.
   speedtest_exporter:
-    image: ghcr.io/danopstech/speedtest_exporter:latest
+    build: ./speedtest-exporter
+    image: synology-speedtest-exporter:local
     container_name: speedtest_exporter
     hostname: speedtest
     networks:
       - prometheus_net
+    mem_limit: 128m
+    cpu_shares: 512
     security_opt:
-      - no-new-privileges=true
+      - no-new-privileges:true
     read_only: true
     user: user_id:group_id
+    environment:
+      # Pin a speedtest.net server by its ID; 0 = nearest server.
+      SPEEDTEST_SERVER_ID: 0
     restart: unless-stopped
 
 networks:
+  grafana_net:
+    name: grafana_net
+    ipam:
+      config:
+        - subnet: 172.22.1.0/24
   prometheus_net:
     name: prometheus_net
     ipam:

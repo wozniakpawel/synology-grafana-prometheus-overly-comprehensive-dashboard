@@ -1,0 +1,30 @@
+# Additional NAS: only node-exporter. The main NAS's Prometheus scrapes it on
+# port 9100 and reads this NAS's SNMP data through its own snmp-exporter, so
+# this NAS runs no database and nothing is written to its disks.
+
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --collector.disable-defaults
+      - --collector.stat
+      - --collector.time
+      - --collector.cpu
+      - --collector.loadavg
+      - --collector.hwmon
+      - --collector.meminfo
+      - --collector.diskstats
+    container_name: Node_Exporter
+    hostname: nodeexporter
+    ports:
+      - 9100:9100
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    user: user_id:group_id
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:9100/ || exit 1
+    restart: unless-stopped
