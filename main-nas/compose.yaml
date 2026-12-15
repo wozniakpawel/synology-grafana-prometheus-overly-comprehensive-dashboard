@@ -101,6 +101,10 @@ services:
     image: ghcr.io/google/cadvisor:0.61.1
     command:
       - '--docker_only=true'
+      # Only the metric groups the dashboard uses (no process, disk or other groups).
+      - '--enable_metrics=cpu,memory,network'
+      # Do not turn container labels and environment variables into metric labels.
+      - '--store_container_labels=false'
     container_name: cAdvisor
     hostname: cadvisor
     networks:
@@ -125,7 +129,7 @@ services:
   # this file and replace the image line with the four build lines below
   # (DSM's builder needs network: host to download the Go modules).
   speedtest_exporter:
-    image: ghcr.io/wozniakpawel/synology-speedtest-exporter:latest
+    image: ghcr.io/wozniakpawel/synology-speedtest-exporter:1.0.0
     # image: synology-speedtest-exporter:local
     # build:
     #   context: ./speedtest-exporter

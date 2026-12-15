@@ -158,7 +158,11 @@ Do this on each additional NAS. Nothing else has to be installed there.
 
 3. **Optional services** (see the table in [How it fits together](#how-it-fits-together)): cAdvisor (port 8080) and the speedtest exporter (port 9877) are in the same file behind the compose profiles `docker` and `speedtest`, so a plain deploy does not start them. To start them, either run `sudo docker compose --profile docker --profile speedtest up -d` over SSH in the project folder (name only the profiles you want), or delete the `profiles:` line of the service you want before you create the project in Container Manager.
 
-4. **Firewall** (only if the firewall of this NAS is enabled): add a rule that allows the **main NAS's IP address** to reach this NAS on TCP port `9100` (Node Exporter), UDP port `161` (SNMP), and TCP `8080` / `9877` if you run cAdvisor / the speedtest exporter.
+4. **Firewall**: the exporters have no password, and cAdvisor can read this NAS's whole filesystem and Docker socket (read-only), so only the main NAS may reach them. In **Control Panel** -> **Security** -> **Firewall**, enable the firewall if it is off and, in this order at the top of the rules:
+   - **Allow** source IP = the **main NAS's IP address**, ports TCP `9100` (Node Exporter), UDP `161` (SNMP), and TCP `8080` / `9877` if you run cAdvisor / the speedtest exporter.
+   - **Deny** every other source for TCP `9100`, `8080` and `9877` (and UDP `161`).
+
+   The ports listen on every network address of this NAS. To listen on one LAN address only (for example when the NAS also has a VPN or a second network), create a file `.env` next to `compose.yaml` in the project folder containing `EXPORTER_BIND=192.168.1.2` (this NAS's own IP), then rebuild the project. That address must be fixed (a DHCP reservation or a static IP), or the containers fail to start when it changes.
 
 5. **Prometheus** (on the main NAS): in `prometheus.yml`, uncomment the example targets under the `nodeexporter` and `snmp` jobs, and under `cadvisor` / `speedtest` if you started those, and put in the IP address of this NAS (for example `192.168.1.2:9100` and `192.168.1.2`). Give each a `host` label with a name for this NAS, for example `secondary`, the same name in every job. Then restart the Prometheus container.
 
@@ -168,7 +172,7 @@ Do this on each additional NAS. Nothing else has to be installed there.
 
 `speedtest-exporter/` holds a small exporter (one Go file) built on the maintained [speedtest-go](https://github.com/showwin/speedtest-go) library. Every time Prometheus scrapes it (once an hour, see `prometheus.yml`) it runs a speedtest.net test, which takes about 30 seconds and uses your full bandwidth while it runs.
 
-The compose files use the image `ghcr.io/wozniakpawel/synology-speedtest-exporter`, which GitHub Actions builds from this folder for amd64 and arm64 NAS models. To build it yourself instead, upload the `speedtest-exporter` folder next to `compose.yaml` and use the commented `build:` lines in `main-nas/compose.yaml`. Keep `network: host` there: DSM's Docker uses the legacy builder, which cannot download the Go modules from the default build network. By hand, that is `sudo docker build --network=host -t synology-speedtest-exporter:local speedtest-exporter`.
+The compose files use the image `ghcr.io/wozniakpawel/synology-speedtest-exporter` at a fixed release (for example `1.0.0`), which GitHub Actions builds from this folder for amd64 and arm64 NAS models whenever a `speedtest-exporter-vX.Y.Z` tag is pushed. To build it yourself instead, upload the `speedtest-exporter` folder next to `compose.yaml` and use the commented `build:` lines in `main-nas/compose.yaml`. Keep `network: host` there: DSM's Docker uses the legacy builder, which cannot download the Go modules from the default build network. By hand, that is `sudo docker build --network=host -t synology-speedtest-exporter:local speedtest-exporter`.
 
 It replaces `ghcr.io/aaronmwelborn/speedtest_exporter` and `ghcr.io/danopstech/speedtest_exporter`, which stopped working, and keeps their port (9877) and metric names, so the dashboard and old data still work. Download and upload speeds are reported in bits per second (the old exporter overstated them by about 5%). Your public IP address is not recorded.
 
