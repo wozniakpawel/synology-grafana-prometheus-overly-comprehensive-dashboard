@@ -5093,7 +5093,7 @@
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "linear",
+                "lineInterpolation": "stepAfter",
                 "lineWidth": 1,
                 "pointSize": 5,
                 "scaleDistribution": {
@@ -5158,7 +5158,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})",
+              "expr": "avg(last_over_time(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]))))",
               "format": "time_series",
               "instant": false,
               "interval": "",
@@ -5174,7 +5174,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})",
+              "expr": "avg(last_over_time(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]))))",
               "hide": false,
               "interval": "",
               "legendFormat": "Upload",
@@ -5514,7 +5514,7 @@
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "linear",
+                "lineInterpolation": "stepAfter",
                 "lineWidth": 1,
                 "pointSize": 5,
                 "scaleDistribution": {
@@ -5598,7 +5598,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})",
+              "expr": "avg(last_over_time(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m]))))",
               "interval": "",
               "legendFormat": "Latency",
               "queryType": "randomWalk",
@@ -5638,7 +5638,7 @@
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "linear",
+                "lineInterpolation": "stepAfter",
                 "lineWidth": 1,
                 "pointSize": 5,
                 "scaleDistribution": {
@@ -5718,7 +5718,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_scrape_duration_seconds{job=\"speedtest\", host=~\"$host\"})",
+              "expr": "avg(last_over_time(speedtest_scrape_duration_seconds{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_scrape_duration_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_scrape_duration_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m]))))",
               "interval": "",
               "legendFormat": "Duration",
               "queryType": "randomWalk",
@@ -5888,12 +5888,14 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}",
+              "expr": "last_over_time(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m])))",
               "format": "table",
               "interval": "",
               "legendFormat": "",
               "queryType": "randomWalk",
-              "refId": "A"
+              "refId": "A",
+              "instant": true,
+              "range": false
             },
             {
               "datasource": {
@@ -5901,12 +5903,14 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}",
+              "expr": "last_over_time(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})[3h:1m])))",
               "format": "table",
               "hide": false,
               "interval": "",
               "legendFormat": "",
-              "refId": "B"
+              "refId": "B",
+              "instant": true,
+              "range": false
             },
             {
               "datasource": {
@@ -5914,12 +5918,14 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}",
+              "expr": "last_over_time(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}[3h]) and on(host, test_uuid) (max_over_time(timestamp(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m]) == on(host) group_left max by (host) (max_over_time(timestamp(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})[3h:1m])))",
               "format": "table",
               "hide": false,
               "interval": "",
               "legendFormat": "Latency",
-              "refId": "C"
+              "refId": "C",
+              "instant": true,
+              "range": false
             }
           ],
           "timeFrom": "now-1w",

@@ -185,6 +185,42 @@ def fix_dashboard(dash):
             v["description"] = VOLUME_VAR["description"]
 
 
+# The speedtest target is scraped once an hour, but a plain selector only looks
+# back 5 minutes, so "latest result" queries were empty for ~55 min of every hour.
+# They now read the newest test within this window (survives two missed tests).
+SPEEDTEST_WINDOW = "3h"
+
+
+def newest_test(sel):
+    """PromQL for the newest test's sample of `sel`, per host.
+
+    Every test is a new series (new test_uuid label) with a single sample, so
+    last_over_time() alone returns one series per test in the window. The
+    subquery gives each series its sample timestamp; keep the series whose
+    timestamp is the newest of its host.
+    """
+    ts = f"max_over_time(timestamp({sel})[{SPEEDTEST_WINDOW}:1m])"
+    return (f"last_over_time({sel}[{SPEEDTEST_WINDOW}]) and on(host, test_uuid) "
+            f"({ts} == on(host) group_left max by (host) ({ts}))")
+
+
+def fix_speedtest_latest(p):
+    """Rewrite the speedtest "latest result" queries (all but the [1w] stats)."""
+    for t in p.get("targets", []):
+        e = t.get("expr") or ""
+        if "speedtest_" not in e or "[1w]" in e or "last_over_time" in e:
+            continue
+        m = re.fullmatch(r"(avg\()?(speedtest_\w+\{[^}]*\})(\))?", e)
+        assert m and bool(m.group(1)) == bool(m.group(3)), e
+        inner = newest_test(m.group(2))
+        t["expr"] = f"avg({inner})" if m.group(1) else inner
+        if p.get("type") == "table":
+            t["instant"], t["range"] = True, False
+    if p.get("type") == "timeseries":
+        # Each point is now "the latest result at that moment": draw it as steps.
+        p["fieldConfig"]["defaults"]["custom"]["lineInterpolation"] = "stepAfter"
+
+
 def fix_panel(p):
     if p.get("type") == "piechart" and p.get("title") in ("Volume 1 Storage", "$volume Storage"):
         p["title"] = "$volume Storage"
@@ -241,6 +277,7 @@ def main():
                 if speed and "[1w]" in new and p.get("type") == "stat":
                     t["instant"], t["range"] = True, False
             if speed:
+                fix_speedtest_latest(p)
                 desc = (p.get("description") or "").replace(OLD_SPEEDTEST_NOTE, "").strip()
                 if SPEEDTEST_NOTE not in desc:
                     desc = (desc + " " + SPEEDTEST_NOTE).strip()
