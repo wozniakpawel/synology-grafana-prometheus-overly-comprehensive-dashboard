@@ -2,11 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "enabledManagers": ["docker-compose", "dockerfile", "gomod", "github-actions"],
-  "schedule": ["before 6am on monday"],
+  "schedule": ["* 0-5 1 1,4,7,10 *"],
   "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
     {
-      "description": "One weekly PR for every dependency update",
+      "description": "One quarterly PR for every dependency update",
       "matchPackageNames": ["*"],
       "groupName": "all dependencies",
       "groupSlug": "all"

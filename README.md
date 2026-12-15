@@ -31,7 +31,7 @@ Panels for a service that a NAS does not run stay empty when that NAS is selecte
 
 ### Pinned versions
 
-Every image in the compose files has a fixed version, so an update never arrives by surprise and a working setup keeps working. [Renovate](https://docs.renovatebot.com/) (`renovate.json`) checks the images, the Go modules and the GitHub Actions every week and opens one pull request with all updates, so the pinned versions stay current. To update your NAS, take the new tags from this repository and rebuild the project in Container Manager.
+Every image in the compose files has a fixed version, so an update never arrives by surprise and a working setup keeps working. [Renovate](https://docs.renovatebot.com/) (`renovate.json`) checks the images, the Go modules and the GitHub Actions once a quarter (on the first day of January, April, July and October) and opens one pull request with all updates, so the pinned versions stay current. To update your NAS, take the new tags from this repository and rebuild the project in Container Manager.
 
 ## Setup of the main NAS
 
@@ -152,7 +152,7 @@ The **Volume:** drop-down picks the volume (or storage pool) for the storage pie
 
 ## Adding another NAS
 
-Do this on each additional NAS. Nothing else has to be installed there.
+Do this on each additional NAS. It needs exactly one container: **Node Exporter**, which provides the CPU, RAM-pressure, temperature and disk I/O panels. SNMP needs no container on this NAS: the main NAS reads it over the network. cAdvisor (Docker panels) and the speedtest exporter are optional extras behind the compose profiles `docker` and `speedtest` (step 3).
 
 1. **SNMP**: enable SNMP exactly as in the [SNMP](#snmp) section above, with the **same** username (`exporter`), protocols and passwords as on the main NAS. The main NAS's SNMP Exporter uses one set of credentials for all of them.
 

@@ -2650,6 +2650,121 @@
                 "value": "left"
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Health"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Normal",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "2": {
+                        "text": "Warning",
+                        "color": "dark-yellow",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Critical",
+                        "color": "dark-red",
+                        "index": 2
+                      },
+                      "4": {
+                        "text": "Failing",
+                        "color": "dark-red",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Life"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": null,
+                      "to": -0.5,
+                      "result": {
+                        "text": "n/a",
+                        "color": "text",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "dark-red",
+                      "value": null
+                    },
+                    {
+                      "color": "dark-yellow",
+                      "value": 10
+                    },
+                    {
+                      "color": "green",
+                      "value": 30
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
           }
         ]
       },
@@ -2731,6 +2846,34 @@
           "interval": "",
           "legendFormat": "",
           "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "exemplar": true,
+          "expr": "diskHealthStatus{job=\"snmp\", host=~\"$host\"}",
+          "format": "table",
+          "instant": true,
+          "interval": "",
+          "legendFormat": "",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "exemplar": true,
+          "expr": "diskRemainLife{job=\"snmp\", host=~\"$host\"}",
+          "format": "table",
+          "instant": true,
+          "interval": "",
+          "legendFormat": "",
+          "refId": "F"
         }
       ],
       "title": "Drives",
@@ -2744,7 +2887,9 @@
                 "diskType",
                 "Value #C",
                 "diskModel",
-                "Value #A"
+                "Value #A",
+                "Value #E",
+                "Value #F"
               ]
             }
           }
@@ -2766,19 +2911,24 @@
               "Value #C": 3,
               "diskID": 0,
               "diskModel": 2,
-              "diskType": 1
+              "diskType": 1,
+              "Value #E": 5,
+              "Value #F": 6
             },
             "renameByName": {
               "Value #A": "Temperature",
               "Value #C": "Status",
               "diskID": "Disk",
               "diskModel": "Model",
-              "diskType": "Type"
+              "diskType": "Type",
+              "Value #E": "Health",
+              "Value #F": "Life"
             }
           }
         }
       ],
-      "type": "table"
+      "type": "table",
+      "description": "Health: the disk health status DSM reports. Life: DSM's estimate of the remaining life in percent (n/a when the disk does not report it, which is usual for hard drives)."
     },
     {
       "datasource": {
@@ -6917,7 +7067,7 @@
   },
   "timezone": "browser",
   "title": "Synology Dashboard",
-  "uid": "lcHlCU2Vz",
+  "uid": "nas",
   "version": 62,
   "weekStart": "monday"
 }

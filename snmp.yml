@@ -29,6 +29,8 @@ modules:
     - 1.3.6.1.4.1.6574.2.1.1.4
     - 1.3.6.1.4.1.6574.2.1.1.5
     - 1.3.6.1.4.1.6574.2.1.1.6
+    - 1.3.6.1.4.1.6574.2.1.1.11
+    - 1.3.6.1.4.1.6574.2.1.1.13
     - 1.3.6.1.4.1.6574.3.1.1.2
     - 1.3.6.1.4.1.6574.3.1.1.3
     - 1.3.6.1.4.1.6574.3.1.1.4
@@ -190,6 +192,37 @@ modules:
       type: gauge
       help: Synology disk temperature The temperature of each disk uses Celsius degree.
         - 1.3.6.1.4.1.6574.2.1.1.6
+      indexes:
+      - labelname: diskIndex
+        type: gauge
+      lookups:
+      - labels:
+        - diskIndex
+        labelname: diskID
+        oid: 1.3.6.1.4.1.6574.2.1.1.2
+        type: DisplayString
+      - labels: []
+        labelname: diskIndex
+    - name: diskRemainLife
+      oid: 1.3.6.1.4.1.6574.2.1.1.11
+      type: gauge
+      help: Synology disk remainLife The estimate remain life of each disk. - 1.3.6.1.4.1.6574.2.1.1.11
+      indexes:
+      - labelname: diskIndex
+        type: gauge
+      lookups:
+      - labels:
+        - diskIndex
+        labelname: diskID
+        oid: 1.3.6.1.4.1.6574.2.1.1.2
+        type: DisplayString
+      - labels: []
+        labelname: diskIndex
+    - name: diskHealthStatus
+      oid: 1.3.6.1.4.1.6574.2.1.1.13
+      type: gauge
+      help: Synology disk health status Each meanings of status represented describe
+        below - 1.3.6.1.4.1.6574.2.1.1.13
       indexes:
       - labelname: diskIndex
         type: gauge

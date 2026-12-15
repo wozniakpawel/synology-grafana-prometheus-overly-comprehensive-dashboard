@@ -9,6 +9,7 @@ changes nothing. Edits only the lines it has to, so the JSON diff stays small.
 
 Usage: python3 tools/scope_dashboard.py [Synology_Dashboard.json]
 """
+import copy
 import json
 import re
 import sys
@@ -175,6 +176,7 @@ def fix_dashboard(dash):
     dash["links"] = [MONITORING_LINK]
     # Scrapes are every 15s, so refreshing faster than that only re-reads the same data.
     dash["refresh"] = "30s"
+    dash["uid"] = "nas"  # readable URL: /d/nas
     dash["timepicker"]["refresh_intervals"] = ["15s", "30s", "1m", "5m", "15m", "30m", "1h"]
     names = [v["name"] for v in dash["templating"]["list"]]
     if "volume" not in names:
@@ -221,7 +223,58 @@ def fix_speedtest_latest(p):
         p["fieldConfig"]["defaults"]["custom"]["lineInterpolation"] = "stepAfter"
 
 
+# SYNOLOGY-DISK-MIB diskHealthStatus values.
+DISK_HEALTH = {"1": ("Normal", "green"), "2": ("Warning", "dark-yellow"),
+               "3": ("Critical", "dark-red"), "4": ("Failing", "dark-red")}
+
+
+def add_disk_wear(p):
+    """Drives table: Health (diskHealthStatus) and Life (diskRemainLife) columns."""
+    refs = {t["refId"] for t in p["targets"]}
+    template = p["targets"][0]
+    for ref, metric in (("E", "diskHealthStatus"), ("F", "diskRemainLife")):
+        if ref not in refs:
+            t = copy.deepcopy(template)
+            t["refId"], t["expr"] = ref, metric + '{job="snmp", host=~"$host"}'
+            p["targets"].append(t)
+    tr = {t["id"]: t for t in p["transformations"]}
+    names = tr["filterFieldsByName"]["options"]["include"]["names"]
+    for n in ("Value #E", "Value #F"):
+        if n not in names:
+            names.append(n)
+    org = tr["organize"]["options"]
+    org["indexByName"].update({"Value #E": 5, "Value #F": 6})
+    org["renameByName"].update({"Value #E": "Health", "Value #F": "Life"})
+    overrides = p["fieldConfig"]["overrides"]
+    overrides[:] = [o for o in overrides if o["matcher"]["options"] not in ("Health", "Life")]
+    overrides.append({"matcher": {"id": "byName", "options": "Health"}, "properties": [
+        {"id": "mappings", "value": [{"type": "value", "options": {
+            k: {"text": text, "color": color, "index": i}
+            for i, (k, (text, color)) in enumerate(DISK_HEALTH.items())}}]},
+        {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+        {"id": "custom.align", "value": "left"},
+        {"id": "custom.width", "value": 80},
+    ]})
+    overrides.append({"matcher": {"id": "byName", "options": "Life"}, "properties": [
+        # Estimated remaining life in percent; disks that do not report it (most HDDs) send -1.
+        {"id": "unit", "value": "percent"},
+        {"id": "mappings", "value": [{"type": "range", "options": {
+            "from": None, "to": -0.5, "result": {"text": "n/a", "color": "text", "index": 0}}}]},
+        {"id": "thresholds", "value": {"mode": "absolute", "steps": [
+            {"color": "dark-red", "value": None}, {"color": "dark-yellow", "value": 10},
+            {"color": "green", "value": 30}]}},
+        {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+        {"id": "custom.align", "value": "left"},
+        {"id": "custom.width", "value": 60},
+    ]})
+    p["description"] = ("Health: the disk health status DSM reports. Life: DSM's estimate of "
+                        "the remaining life in percent (n/a when the disk does not report it, "
+                        "which is usual for hard drives).")
+
+
 def fix_panel(p):
+    if p.get("title") == "Drives" and p.get("type") == "table":
+        add_disk_wear(p)
     if p.get("type") == "piechart" and p.get("title") in ("Volume 1 Storage", "$volume Storage"):
         p["title"] = "$volume Storage"
         p["description"] = "Current free and used space on the volume picked in the Volume drop-down."
