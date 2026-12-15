@@ -1,6 +1,12 @@
-# Additional NAS: only node-exporter. The main NAS's Prometheus scrapes it on
-# port 9100 and reads this NAS's SNMP data through its own snmp-exporter, so
-# this NAS runs no database and nothing is written to its disks.
+# Additional NAS. By default only node-exporter runs here: the main NAS's
+# Prometheus scrapes it on port 9100 and reads this NAS's SNMP data through its
+# own snmp-exporter, so this NAS runs no database and nothing is written to its
+# disks.
+#
+# Optional services (start them with a compose profile, see the README):
+#   --profile docker     cAdvisor, if this NAS runs containers you want to see
+#   --profile speedtest  speedtest exporter, if this NAS is on a different
+#                        internet line from the main NAS
 
 services:
   node-exporter:
@@ -27,4 +33,45 @@ services:
     user: user_id:group_id
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:9100/ || exit 1
+    restart: unless-stopped
+
+  cadvisor:
+    profiles: [docker]
+    image: ghcr.io/google/cadvisor:0.61.1
+    command:
+      - '--docker_only=true'
+    container_name: cAdvisor
+    hostname: cadvisor
+    ports:
+      - 8080:8080
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  speedtest_exporter:
+    profiles: [speedtest]
+    image: ghcr.io/wozniakpawel/synology-speedtest-exporter:latest
+    # To build it on the NAS instead, see main-nas/compose.yaml.
+    container_name: speedtest_exporter
+    hostname: speedtest
+    ports:
+      - 9877:9877
+    mem_limit: 128m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    user: user_id:group_id
+    environment:
+      # Pin a speedtest.net server by its ID; 0 = nearest server.
+      SPEEDTEST_SERVER_ID: 0
     restart: unless-stopped

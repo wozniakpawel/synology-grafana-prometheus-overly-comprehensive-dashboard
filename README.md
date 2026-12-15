@@ -16,10 +16,22 @@ Your support helps maintain and improve this free, open-source tool!
 ## How it fits together
 
 - **Main NAS** (`main-nas/compose.yaml`): Grafana, Prometheus, Node Exporter, SNMP Exporter, cAdvisor and the speedtest exporter. Its Prometheus stores the data for every NAS.
-- **Each additional NAS** (`additional-nas/compose.yaml`, optional): only Node Exporter. The main NAS's Prometheus scrapes it over the network and reads its SNMP data with the main NAS's SNMP Exporter. No database runs there and nothing is written to its disks.
+- **Each additional NAS** (`additional-nas/compose.yaml`, optional): Node Exporter, plus cAdvisor and the speedtest exporter if you want them. The main NAS's Prometheus scrapes it over the network and reads its SNMP data with the main NAS's SNMP Exporter. No database runs there and nothing is written to its disks.
 - Every target in `prometheus.yml` carries a `host` label (`primary`, `secondary`, ...). The dashboard's **NAS:** drop-down picks one of them.
 
-Docker container statistics and the speed test only exist for the main NAS.
+| Service | Main NAS | Additional NAS | When you want it on an additional NAS |
+|---|---|---|---|
+| Grafana, Prometheus | yes | no | never: the main NAS stores and shows everything |
+| SNMP Exporter | yes | no | never: the main NAS reads the other NAS's SNMP over the network |
+| Node Exporter | yes | yes (default) | always: CPU, disk I/O and temperatures |
+| cAdvisor | yes | optional, `--profile docker` | only if that NAS runs containers you want to see in the Docker row |
+| Speedtest exporter | yes | optional, `--profile speedtest` | only if that NAS is on a different internet line from the main NAS |
+
+Panels for a service that a NAS does not run stay empty when that NAS is selected.
+
+### Pinned versions
+
+Every image in the compose files has a fixed version, so an update never arrives by surprise and a working setup keeps working. [Renovate](https://docs.renovatebot.com/) (`renovate.json`) checks the images, the Go modules and the GitHub Actions every week and opens one pull request with all updates, so the pinned versions stay current. To update your NAS, take the new tags from this repository and rebuild the project in Container Manager.
 
 ## Setup of the main NAS
 
@@ -79,9 +91,7 @@ In this step, you will need to make sure all the necessary directories and files
 
 2. Upload your modified `prometheus.yml` and `snmp.yml` files into the `metrics` directory.
 
-3. Upload the whole `speedtest-exporter` folder from this repository into the `metrics` directory. Container Manager builds the speedtest exporter from it.
-
-4. Your final file structure should look something like this:
+3. Your final file structure should look something like this:
 
 ```
 volume1
@@ -89,11 +99,6 @@ volume1
     └── metrics
         ├── prometheus.yml
         ├── snmp.yml
-        ├── speedtest-exporter
-        │   ├── Dockerfile
-        │   ├── go.mod
-        │   ├── go.sum
-        │   └── main.go
         ├── prometheus
         ├── grafana
         └── snmp
@@ -109,7 +114,7 @@ volume1
 
 4. Upload the `main-nas/compose.yaml` file.
 
-5. Deploy the project! The first start takes a few minutes longer while the speedtest exporter is built.
+5. Deploy the project!
 
 ### Grafana setup
 
@@ -141,6 +146,8 @@ volume1
 
 Pick the NAS in the **NAS:** drop-down at the top. If your targets have no `host` label (older setups), the drop-down only offers **All**, which shows everything in the selected data source, exactly as before.
 
+The **Volume:** drop-down picks the volume (or storage pool) for the storage pie chart. The **Monitoring** menu at the top right lists every dashboard tagged `monitoring`; tag your other dashboards the same way to reach them from here.
+
 ## Adding another NAS
 
 Do this on each additional NAS. Nothing else has to be installed there.
@@ -149,15 +156,19 @@ Do this on each additional NAS. Nothing else has to be installed there.
 
 2. **Node Exporter**: edit `additional-nas/compose.yaml`, replace `user_id:group_id` as described in [Docker compose](#docker-compose), then in **Container Manager** -> **Project** -> **Create** make a project (for example `metrics`, path `/docker/metrics`) from that file and deploy it. It listens on port 9100.
 
-3. **Firewall** (only if the firewall of this NAS is enabled): add a rule that allows the **main NAS's IP address** to reach this NAS on TCP port `9100` (Node Exporter) and UDP port `161` (SNMP).
+3. **Optional services** (see the table in [How it fits together](#how-it-fits-together)): cAdvisor (port 8080) and the speedtest exporter (port 9877) are in the same file behind the compose profiles `docker` and `speedtest`, so a plain deploy does not start them. To start them, either run `sudo docker compose --profile docker --profile speedtest up -d` over SSH in the project folder (name only the profiles you want), or delete the `profiles:` line of the service you want before you create the project in Container Manager.
 
-4. **Prometheus** (on the main NAS): in `prometheus.yml`, uncomment the example targets under the `nodeexporter` and `snmp` jobs and put in the IP address of this NAS (for example `192.168.1.2:9100` and `192.168.1.2`). Give each a `host` label with a name for this NAS, for example `secondary`, the same name in both jobs. Then restart the Prometheus container.
+4. **Firewall** (only if the firewall of this NAS is enabled): add a rule that allows the **main NAS's IP address** to reach this NAS on TCP port `9100` (Node Exporter), UDP port `161` (SNMP), and TCP `8080` / `9877` if you run cAdvisor / the speedtest exporter.
 
-5. Open the dashboard and pick the new NAS in the **NAS:** drop-down (reload the page if it is not listed yet).
+5. **Prometheus** (on the main NAS): in `prometheus.yml`, uncomment the example targets under the `nodeexporter` and `snmp` jobs, and under `cadvisor` / `speedtest` if you started those, and put in the IP address of this NAS (for example `192.168.1.2:9100` and `192.168.1.2`). Give each a `host` label with a name for this NAS, for example `secondary`, the same name in every job. Then restart the Prometheus container.
+
+6. Open the dashboard and pick the new NAS in the **NAS:** drop-down (reload the page if it is not listed yet).
 
 ## Speedtest exporter
 
 `speedtest-exporter/` holds a small exporter (one Go file) built on the maintained [speedtest-go](https://github.com/showwin/speedtest-go) library. Every time Prometheus scrapes it (once an hour, see `prometheus.yml`) it runs a speedtest.net test, which takes about 30 seconds and uses your full bandwidth while it runs.
+
+The compose files use the image `ghcr.io/wozniakpawel/synology-speedtest-exporter`, which GitHub Actions builds from this folder for amd64 and arm64 NAS models. To build it yourself instead, upload the `speedtest-exporter` folder next to `compose.yaml` and use the commented `build:` lines in `main-nas/compose.yaml`. Keep `network: host` there: DSM's Docker uses the legacy builder, which cannot download the Go modules from the default build network. By hand, that is `sudo docker build --network=host -t synology-speedtest-exporter:local speedtest-exporter`.
 
 It replaces `ghcr.io/aaronmwelborn/speedtest_exporter` and `ghcr.io/danopstech/speedtest_exporter`, which stopped working, and keeps their port (9877) and metric names, so the dashboard and old data still work. Download and upload speeds are reported in bits per second (the old exporter overstated them by about 5%). Your public IP address is not recorded.
 
@@ -171,6 +182,6 @@ Settings (environment variables in `main-nas/compose.yaml`):
 
 Earlier versions ran a second, full Prometheus on each extra NAS (`slave/compose.yaml`) and added it to Grafana as a second data source. That still works with this dashboard (the **Server:** drop-down still picks the data source), but the new layout is simpler and stops the second NAS writing to its disks:
 
-1. On the main NAS, update `prometheus.yml` from this repository (keep your IP address) and add the second NAS's targets with a `host` label as in [Adding another NAS](#adding-another-nas). Replace `master/compose.yaml` with `main-nas/compose.yaml` and upload the `speedtest-exporter` folder (the old speedtest image no longer works).
+1. On the main NAS, update `prometheus.yml` from this repository (keep your IP address) and add the second NAS's targets with a `host` label as in [Adding another NAS](#adding-another-nas). Replace `master/compose.yaml` with `main-nas/compose.yaml` (it also swaps the old speedtest image, which no longer works, for the new one).
 2. On the second NAS, replace the project with `additional-nas/compose.yaml`. Its old Prometheus data is not moved; keep the old `prometheus` folder if you still want it.
 3. Re-import `Synology_Dashboard.json` (choose **Overwrite**), then remove the second NAS's data source from Grafana.

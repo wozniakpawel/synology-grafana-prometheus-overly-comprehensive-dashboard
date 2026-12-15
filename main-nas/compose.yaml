@@ -118,12 +118,18 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
 
-  # Built on the NAS from the speedtest-exporter folder (upload it next to this
-  # file). It replaces ghcr.io/aaronmwelborn/speedtest_exporter, which no longer
-  # works ("could not fetch user information: EOF"), and keeps its metric names.
+  # Built from this repository's speedtest-exporter folder by GitHub Actions.
+  # It replaces ghcr.io/aaronmwelborn/speedtest_exporter, which no longer works
+  # ("could not fetch user information: EOF"), and keeps its metric names.
+  # To build it on the NAS instead, upload the speedtest-exporter folder next to
+  # this file and replace the image line with the four build lines below
+  # (DSM's builder needs network: host to download the Go modules).
   speedtest_exporter:
-    build: ./speedtest-exporter
-    image: synology-speedtest-exporter:local
+    image: ghcr.io/wozniakpawel/synology-speedtest-exporter:latest
+    # image: synology-speedtest-exporter:local
+    # build:
+    #   context: ./speedtest-exporter
+    #   network: host
     container_name: speedtest_exporter
     hostname: speedtest
     networks:

@@ -28,6 +28,10 @@ scrape_configs:
       - targets: ['cadvisor:8080']
         labels:
           host: primary
+      # Additional NAS, only if it runs cAdvisor (additional-nas, --profile docker).
+      # - targets: ['192.168.1.2:8080']
+      #   labels:
+      #     host: secondary
 
   - job_name: 'snmp'
     static_configs:
@@ -35,8 +39,9 @@ scrape_configs:
         labels:
           host: primary
       # Additional NAS: its SNMP is read by this NAS's snmp-exporter over the
-      # network. Over a slow or remote link the SNMP walk can take 5-10 s: if the
-      # target flaps, give this job scrape_interval: 30s and scrape_timeout: 25s. It must use the same SNMPv3 user and passwords as in snmp.yml.
+      # network. It must use the same SNMPv3 user and passwords as in snmp.yml.
+      # Over a slow or remote link the SNMP walk can take 5-10 s: if the
+      # target flaps, give this job scrape_interval: 30s and scrape_timeout: 25s.
       # - targets: ['192.168.1.2']
       #   labels:
       #     host: secondary
@@ -64,3 +69,8 @@ scrape_configs:
       - targets: ['speedtest:9877']
         labels:
           host: primary
+      # Additional NAS, only if it is on a different internet line
+      # (additional-nas, --profile speedtest).
+      # - targets: ['192.168.1.2:9877']
+      #   labels:
+      #     host: secondary
