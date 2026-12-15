@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Scope every query in Synology_Dashboard.json to one NAS.
+
+Adds a `host` template variable and, to every metric selector, the job the
+metric comes from (so metrics from other machines scraped by the same
+Prometheus cannot leak in) plus `host=~"$host"` (except speedtest metrics,
+which only exist on the main NAS). Idempotent: running it twice changes
+nothing. Edits only the lines it has to, so the JSON diff stays small.
+
+Usage: python3 tools/scope_dashboard.py [Synology_Dashboard.json]
+"""
+import json
+import re
+import sys
+
+PATH = sys.argv[1] if len(sys.argv) > 1 else "Synology_Dashboard.json"
+HOST = 'host=~"$host"'
+
+KEYWORDS = {
+    "by", "without", "on", "ignoring", "group_left", "group_right", "bool",
+    "and", "or", "unless", "offset", "inf", "nan",
+    # aggregation operators, which may be followed by "by (...)" instead of "("
+    "sum", "avg", "min", "max", "count", "group", "stddev", "stdvar", "topk",
+    "bottomk", "quantile", "count_values", "limitk", "limit_ratio",
+}
+GROUPING = {"by", "without", "on", "ignoring", "group_left", "group_right"}
+
+
+def job_for(metric):
+    if metric.startswith("node_"):
+        return "nodeexporter"
+    if metric.startswith("container_"):
+        return "cadvisor"
+    if metric.startswith("speedtest_"):
+        return "speedtest"
+    if metric == "up":
+        return None  # handled separately
+    return "snmp"  # everything else on this dashboard is a Synology SNMP metric
+
+
+def scope_matchers(metric, body):
+    """Return the new matcher-list text for metric{body}."""
+    parts = [p.strip() for p in split_matchers(body)]
+    names = [re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)", p).group(1) for p in parts]
+    job = job_for(metric)
+    if metric == "up":
+        if "job" not in names:
+            parts.append('job=~"prometheus|nodeexporter|snmp|cadvisor|speedtest"')
+    elif "job" not in names:
+        parts.insert(0, f'job="{job}"')
+    if job != "speedtest" and "host" not in names:
+        parts.append(HOST)
+    return ", ".join(parts)
+
+
+def split_matchers(body):
+    out, cur, q = [], "", None
+    for ch in body:
+        if q:
+            cur += ch
+            if ch == q and not cur.endswith("\\" + q):
+                q = None
+        elif ch in "\"'`":
+            q = ch
+            cur += ch
+        elif ch == ",":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return [p for p in out if p.strip()]
+
+
+def rewrite(expr):
+    out, i, n = [], 0, len(expr)
+    while i < n:
+        ch = expr[i]
+        if ch in "\"'`":  # string literal
+            j = i + 1
+            while j < n and expr[j] != ch:
+                j += 2 if expr[j] == "\\" else 1
+            out.append(expr[i:j + 1])
+            i = j + 1
+        elif ch == "[":  # range / subquery duration
+            j = expr.index("]", i)
+            out.append(expr[i:j + 1])
+            i = j + 1
+        elif ch.isalpha() or ch == "_":
+            m = re.match(r"[A-Za-z_][A-Za-z0-9_:]*", expr[i:])
+            word = m.group(0)
+            j = i + len(word)
+            k = j
+            while k < n and expr[k] in " \t\n":
+                k += 1
+            nxt = expr[k] if k < n else ""
+            if word in GROUPING and nxt == "(":
+                end = expr.index(")", k)
+                out.append(expr[i:end + 1])
+                i = end + 1
+            elif word.lower() in KEYWORDS or nxt == "(":
+                out.append(word)  # keyword or function / aggregation name
+                i = j
+            elif nxt == "{":
+                end = expr.index("}", k)
+                out.append(word + "{" + scope_matchers(word, expr[k + 1:end]) + "}")
+                i = end + 1
+            else:
+                out.append(word + "{" + scope_matchers(word, "") + "}")
+                i = j
+        elif ch.isdigit():
+            m = re.match(r"[0-9.eE]+", expr[i:])
+            out.append(m.group(0))
+            i += len(m.group(0))
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+# Speedtest stat panels: [1w:5m] subqueries over a gauge scraped hourly are a
+# needlessly heavy and slightly wrong way to write [1w].
+def fix_subquery(expr):
+    return expr.replace("[1w:5m]", "[1w]")
+
+
+SPEEDTEST_NOTE = ("Speedtest runs only on the main NAS, so this panel is not "
+                  "filtered by the host variable: it shows the same internet "
+                  "line whichever NAS is selected.")
+
+HOST_VAR = {
+    "allValue": ".*",
+    "current": {"selected": False, "text": "primary", "value": "primary"},
+    "datasource": {"type": "prometheus", "uid": "${datasource}"},
+    "definition": 'label_values(up{job="snmp"}, host)',
+    "description": "Which NAS to show. Set by the host label on your Prometheus targets. "
+                   "If your targets have no host label, only All is offered and it matches everything.",
+    "hide": 0,
+    "includeAll": True,
+    "label": "NAS:",
+    "multi": False,
+    "name": "host",
+    "options": [],
+    "query": {"qryType": 1, "query": 'label_values(up{job="snmp"}, host)', "refId": "PrometheusVariableQueryEditor-VariableQuery"},
+    "refresh": 1,
+    "regex": "",
+    "skipUrlSync": False,
+    "sort": 1,
+    "type": "query",
+}
+
+
+def main():
+    text = open(PATH, encoding="utf-8").read()
+    dash = json.loads(text)
+    changes = []  # (old_json_line_value, new_json_line_value)
+
+    def walk(panels):
+        for p in panels:
+            speed = any("speedtest_" in (t.get("expr") or "") for t in p.get("targets", []))
+            for t in p.get("targets", []):
+                old = t.get("expr")
+                if not old:
+                    continue
+                new = rewrite(fix_subquery(old))
+                if new != old:
+                    changes.append((old, new))
+                    t["expr"] = new
+                if speed and "[1w]" in new and p.get("type") == "stat":
+                    t["instant"], t["range"] = True, False
+            if speed and SPEEDTEST_NOTE not in (p.get("description") or ""):
+                p["description"] = ((p.get("description") or "") + " " + SPEEDTEST_NOTE).strip()
+            if p.get("title") == "Test Results":
+                for o in p["fieldConfig"]["overrides"]:
+                    for prop in o["properties"]:
+                        if prop["id"] == "unit" and prop["value"] == "lengthmi":
+                            prop["value"] = "lengthkm"  # speedtest distance is in km
+            walk(p.get("panels", []))
+
+    walk(dash["panels"])
+    names = [v["name"] for v in dash["templating"]["list"]]
+    if "host" not in names:
+        dash["templating"]["list"].insert(names.index("datasource") + 1, HOST_VAR)
+
+    out = json.dumps(dash, indent=2, ensure_ascii=False)
+    open(PATH, "w", encoding="utf-8").write(out)
+    for old, new in changes:
+        print(f"- {old!r}\n+ {new!r}")
+    print(f"{len(changes)} expressions changed", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
