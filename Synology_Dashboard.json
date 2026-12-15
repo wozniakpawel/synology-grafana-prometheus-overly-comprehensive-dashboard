@@ -82,15 +82,15 @@
   "id": null,
   "links": [
     {
-      "asDropdown": false,
+      "asDropdown": true,
       "icon": "external link",
       "includeVars": false,
-      "keepTime": false,
+      "keepTime": true,
       "tags": [
-        "Worker"
+        "monitoring"
       ],
       "targetBlank": false,
-      "title": "Dashboard",
+      "title": "Monitoring",
       "tooltip": "",
       "type": "dashboards",
       "url": ""
@@ -2136,7 +2136,7 @@
         "type": "mixed",
         "uid": "-- Mixed --"
       },
-      "description": "Current free and used space on Volume 1.",
+      "description": "Current free and used space on the volume picked in the Volume drop-down.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2228,7 +2228,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "raidTotalSize{job=\"snmp\", raidName=\"Volume 1\", host=~\"$host\"}",
+          "expr": "raidTotalSize{job=\"snmp\", raidName=\"$volume\", host=~\"$host\"}",
           "format": "time_series",
           "hide": true,
           "instant": true,
@@ -2243,7 +2243,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "raidFreeSize{job=\"snmp\", raidName=\"Volume 1\", host=~\"$host\"}",
+          "expr": "raidFreeSize{job=\"snmp\", raidName=\"$volume\", host=~\"$host\"}",
           "hide": false,
           "instant": true,
           "legendFormat": "Free",
@@ -2257,7 +2257,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "raidTotalSize{job=\"snmp\", raidName=\"Volume 1\", host=~\"$host\"} - raidFreeSize{job=\"snmp\", raidName=\"Volume 1\", host=~\"$host\"}",
+          "expr": "raidTotalSize{job=\"snmp\", raidName=\"$volume\", host=~\"$host\"} - raidFreeSize{job=\"snmp\", raidName=\"$volume\", host=~\"$host\"}",
           "hide": false,
           "instant": true,
           "legendFormat": "Used",
@@ -2265,7 +2265,7 @@
           "refId": "Used"
         }
       ],
-      "title": "Volume 1 Storage",
+      "title": "$volume Storage",
       "transformations": [],
       "type": "piechart"
     },
@@ -2395,24 +2395,6 @@
                 "operation": "groupby"
               }
             }
-          }
-        },
-        {
-          "id": "filterByValue",
-          "options": {
-            "filters": [
-              {
-                "config": {
-                  "id": "regex",
-                  "options": {
-                    "value": ".*Work|.*Lyxon|.*prom"
-                  }
-                },
-                "fieldName": "job"
-              }
-            ],
-            "match": "all",
-            "type": "exclude"
           }
         },
         {
@@ -5176,7 +5158,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_download_speed_Bps{job=\"speedtest\"})",
+              "expr": "avg(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"})",
               "format": "time_series",
               "instant": false,
               "interval": "",
@@ -5192,7 +5174,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_upload_speed_Bps{job=\"speedtest\"})",
+              "expr": "avg(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"})",
               "hide": false,
               "interval": "",
               "legendFormat": "Upload",
@@ -5204,7 +5186,7 @@
           "title": "Throughput",
           "transformations": [],
           "type": "timeseries",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         },
         {
           "datasource": {
@@ -5264,7 +5246,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "max(max_over_time(speedtest_download_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "max(max_over_time(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "interval": "",
               "legendFormat": "Best",
               "range": false,
@@ -5278,7 +5260,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "min(min_over_time(speedtest_download_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "min(min_over_time(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Worst",
@@ -5292,7 +5274,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "avg(avg_over_time(speedtest_download_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "avg(avg_over_time(speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Avg",
@@ -5304,7 +5286,7 @@
           "timeFrom": "1w",
           "title": "Download",
           "type": "stat",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         },
         {
           "datasource": {
@@ -5364,7 +5346,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "max(max_over_time(speedtest_upload_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "max(max_over_time(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "interval": "",
               "legendFormat": "Best",
               "range": false,
@@ -5378,7 +5360,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "min(min_over_time(speedtest_upload_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "min(min_over_time(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Worst",
@@ -5392,7 +5374,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "avg(avg_over_time(speedtest_upload_speed_Bps{job=\"speedtest\"}[1w]))",
+              "expr": "avg(avg_over_time(speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Avg",
@@ -5404,7 +5386,7 @@
           "timeFrom": "1w",
           "title": "Upload",
           "type": "stat",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         },
         {
           "datasource": {
@@ -5464,7 +5446,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "min(min_over_time(speedtest_latency_seconds{job=\"speedtest\"}[1w]))",
+              "expr": "min(min_over_time(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "interval": "",
               "legendFormat": "Best",
               "range": false,
@@ -5478,7 +5460,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "max(max_over_time(speedtest_latency_seconds{job=\"speedtest\"}[1w]))",
+              "expr": "max(max_over_time(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Worst",
@@ -5492,7 +5474,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "avg(avg_over_time(speedtest_latency_seconds{job=\"speedtest\"}[1w]))",
+              "expr": "avg(avg_over_time(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}[1w]))",
               "hide": false,
               "interval": "",
               "legendFormat": "Avg",
@@ -5504,7 +5486,7 @@
           "timeFrom": "1w",
           "title": "Latency",
           "type": "stat",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         },
         {
           "datasource": {
@@ -5616,7 +5598,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_latency_seconds{job=\"speedtest\"})",
+              "expr": "avg(speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"})",
               "interval": "",
               "legendFormat": "Latency",
               "queryType": "randomWalk",
@@ -5627,14 +5609,14 @@
           "timeFrom": "now-1w",
           "title": "Latency",
           "type": "timeseries",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected.",
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -5736,7 +5718,7 @@
               },
               "editorMode": "code",
               "exemplar": true,
-              "expr": "avg(speedtest_scrape_duration_seconds{job=\"speedtest\"})",
+              "expr": "avg(speedtest_scrape_duration_seconds{job=\"speedtest\", host=~\"$host\"})",
               "interval": "",
               "legendFormat": "Duration",
               "queryType": "randomWalk",
@@ -5829,10 +5811,6 @@
                   {
                     "id": "unit",
                     "value": "bps"
-                  },
-                  {
-                    "id": "max",
-                    "value": 30000000
                   }
                 ]
               },
@@ -5910,7 +5888,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_download_speed_Bps{job=\"speedtest\"}",
+              "expr": "speedtest_download_speed_Bps{job=\"speedtest\", host=~\"$host\"}",
               "format": "table",
               "interval": "",
               "legendFormat": "",
@@ -5923,7 +5901,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_upload_speed_Bps{job=\"speedtest\"}",
+              "expr": "speedtest_upload_speed_Bps{job=\"speedtest\", host=~\"$host\"}",
               "format": "table",
               "hide": false,
               "interval": "",
@@ -5936,7 +5914,7 @@
                 "uid": "${datasource}"
               },
               "exemplar": true,
-              "expr": "speedtest_latency_seconds{job=\"speedtest\"}",
+              "expr": "speedtest_latency_seconds{job=\"speedtest\", host=~\"$host\"}",
               "format": "table",
               "hide": false,
               "interval": "",
@@ -6024,7 +6002,7 @@
             }
           ],
           "type": "table",
-          "description": "Speedtest runs only on the main NAS, so this panel is not filtered by the host variable: it shows the same internet line whichever NAS is selected."
+          "description": "Internet speed measured by the speedtest exporter on the selected NAS. Empty if that NAS runs no speedtest exporter (see README). With All, every line is shown together: averages are taken across all lines, Best/Worst are the best/worst of any line."
         }
       ],
       "title": "Speedtest",
@@ -6826,12 +6804,13 @@
       "type": "row"
     }
   ],
-  "refresh": "5s",
+  "refresh": "30s",
   "schemaVersion": 39,
   "tags": [
     "Synology",
     "DSM",
-    "NAS"
+    "NAS",
+    "monitoring"
   ],
   "templating": {
     "list": [
@@ -6883,6 +6862,35 @@
         "skipUrlSync": false,
         "sort": 1,
         "type": "query"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "Volume 1",
+          "value": "Volume 1"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(raidTotalSize{job=\"snmp\", host=~\"$host\"}, raidName)",
+        "description": "Volume (or storage pool) shown in the storage pie chart.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Volume:",
+        "multi": false,
+        "name": "volume",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(raidTotalSize{job=\"snmp\", host=~\"$host\"}, raidName)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
       }
     ]
   },
@@ -6892,8 +6900,7 @@
   },
   "timepicker": {
     "refresh_intervals": [
-      "5s",
-      "10s",
+      "15s",
       "30s",
       "1m",
       "5m",

@@ -3,9 +3,9 @@
 
 Adds a `host` template variable and, to every metric selector, the job the
 metric comes from (so metrics from other machines scraped by the same
-Prometheus cannot leak in) plus `host=~"$host"` (except speedtest metrics,
-which only exist on the main NAS). Idempotent: running it twice changes
-nothing. Edits only the lines it has to, so the JSON diff stays small.
+Prometheus cannot leak in) plus `host=~"$host"`. Also applies the panel and
+dashboard fixes listed in fix_dashboard(). Idempotent: running it twice
+changes nothing. Edits only the lines it has to, so the JSON diff stays small.
 
 Usage: python3 tools/scope_dashboard.py [Synology_Dashboard.json]
 """
@@ -48,7 +48,7 @@ def scope_matchers(metric, body):
             parts.append('job=~"prometheus|nodeexporter|snmp|cadvisor|speedtest"')
     elif "job" not in names:
         parts.insert(0, f'job="{job}"')
-    if job != "speedtest" and "host" not in names:
+    if "host" not in names:
         parts.append(HOST)
     return ", ".join(parts)
 
@@ -125,9 +125,76 @@ def fix_subquery(expr):
     return expr.replace("[1w:5m]", "[1w]")
 
 
-SPEEDTEST_NOTE = ("Speedtest runs only on the main NAS, so this panel is not "
-                  "filtered by the host variable: it shows the same internet "
-                  "line whichever NAS is selected.")
+OLD_SPEEDTEST_NOTE = ("Speedtest runs only on the main NAS, so this panel is not "
+                      "filtered by the host variable: it shows the same internet "
+                      "line whichever NAS is selected.")
+SPEEDTEST_NOTE = ("Internet speed measured by the speedtest exporter on the selected "
+                  "NAS. Empty if that NAS runs no speedtest exporter (see README). "
+                  "With All, every line is shown together: averages are taken "
+                  "across all lines, Best/Worst are the best/worst of any line.")
+
+VOLUME_VAR = {
+    "current": {"selected": False, "text": "Volume 1", "value": "Volume 1"},
+    "datasource": {"type": "prometheus", "uid": "${datasource}"},
+    "definition": 'label_values(raidTotalSize{job="snmp", host=~"$host"}, raidName)',
+    "description": "Volume (or storage pool) shown in the storage pie chart.",
+    "hide": 0,
+    "includeAll": False,
+    "label": "Volume:",
+    "multi": False,
+    "name": "volume",
+    "options": [],
+    "query": {"qryType": 1, "query": 'label_values(raidTotalSize{job="snmp", host=~"$host"}, raidName)',
+              "refId": "PrometheusVariableQueryEditor-VariableQuery"},
+    "refresh": 1,
+    "regex": "",
+    "skipUrlSync": False,
+    "sort": 1,
+    "type": "query",
+}
+
+MONITORING_LINK = {
+    "asDropdown": True,
+    "icon": "external link",
+    "includeVars": False,
+    "keepTime": True,
+    "tags": ["monitoring"],
+    "targetBlank": False,
+    "title": "Monitoring",
+    "tooltip": "",
+    "type": "dashboards",
+    "url": "",
+}
+
+
+def fix_dashboard(dash):
+    """Dashboard-level fixes and panel fixes that are not query scoping."""
+    if "monitoring" not in dash["tags"]:
+        dash["tags"].append("monitoring")
+    # The old link pointed at a contributor's "Worker" dashboards.
+    dash["links"] = [MONITORING_LINK]
+    # Scrapes are every 15s, so refreshing faster than that only re-reads the same data.
+    dash["refresh"] = "30s"
+    dash["timepicker"]["refresh_intervals"] = ["15s", "30s", "1m", "5m", "15m", "30m", "1h"]
+    names = [v["name"] for v in dash["templating"]["list"]]
+    if "volume" not in names:
+        dash["templating"]["list"].insert(names.index("host") + 1, VOLUME_VAR)
+
+
+def fix_panel(p):
+    if p.get("type") == "piechart" and p.get("title") in ("Volume 1 Storage", "$volume Storage"):
+        p["title"] = "$volume Storage"
+        p["description"] = "Current free and used space on the volume picked in the Volume drop-down."
+        for t in p.get("targets", []):
+            t["expr"] = t["expr"].replace('raidName="Volume 1"', 'raidName="$volume"')
+    if p.get("title") == "Exporter Status":
+        # Drop a contributor's filter (.*Work|.*Lyxon|.*prom) that also hid the prometheus job.
+        p["transformations"] = [t for t in p.get("transformations", []) if t["id"] != "filterByValue"]
+    if p.get("title") == "Test Results":
+        # Gauge cells scale to the data (no fixed max), so they suit any line speed.
+        for o in p["fieldConfig"]["overrides"]:
+            o["properties"] = [x for x in o["properties"] if not (x["id"] == "max" and
+                               o["matcher"]["options"] in ("Download", "Upload", "Latency"))]
 
 HOST_VAR = {
     "allValue": ".*",
@@ -169,8 +236,12 @@ def main():
                     t["expr"] = new
                 if speed and "[1w]" in new and p.get("type") == "stat":
                     t["instant"], t["range"] = True, False
-            if speed and SPEEDTEST_NOTE not in (p.get("description") or ""):
-                p["description"] = ((p.get("description") or "") + " " + SPEEDTEST_NOTE).strip()
+            if speed:
+                desc = (p.get("description") or "").replace(OLD_SPEEDTEST_NOTE, "").strip()
+                if SPEEDTEST_NOTE not in desc:
+                    desc = (desc + " " + SPEEDTEST_NOTE).strip()
+                p["description"] = desc
+            fix_panel(p)
             if p.get("title") == "Test Results":
                 for o in p["fieldConfig"]["overrides"]:
                     for prop in o["properties"]:
@@ -182,6 +253,7 @@ def main():
     names = [v["name"] for v in dash["templating"]["list"]]
     if "host" not in names:
         dash["templating"]["list"].insert(names.index("datasource") + 1, HOST_VAR)
+    fix_dashboard(dash)
 
     out = json.dumps(dash, indent=2, ensure_ascii=False)
     open(PATH, "w", encoding="utf-8").write(out)
