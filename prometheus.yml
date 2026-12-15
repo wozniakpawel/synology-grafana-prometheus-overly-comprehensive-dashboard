@@ -1,23 +1,51 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+# The "host" label names the NAS each target belongs to. The dashboard's
+# "NAS:" drop-down lists these values. Keep the job names as they are: the
+# dashboard queries them by name.
+
 scrape_configs:
   - job_name: 'prometheus'
-    scrape_interval: 10s
     static_configs:
       - targets: ['prometheus:9090']
+        labels:
+          host: primary
 
   - job_name: 'nodeexporter'
-    scrape_interval: 5s
     static_configs:
       - targets: ['nodeexporter:9100']
+        labels:
+          host: primary
+      # Additional NAS (runs additional-nas/compose.yaml). Use its LAN IP or name.
+      # - targets: ['192.168.1.2:9100']
+      #   labels:
+      #     host: secondary
 
   - job_name: 'cadvisor'
-    scrape_interval: 5s
     static_configs:
       - targets: ['cadvisor:8080']
+        labels:
+          host: primary
+      # Additional NAS, only if it runs cAdvisor (additional-nas, --profile docker).
+      # - targets: ['192.168.1.2:8080']
+      #   labels:
+      #     host: secondary
 
   - job_name: 'snmp'
-    scrape_interval: 5s
     static_configs:
       - targets: ['your_real_host_ip']
+        labels:
+          host: primary
+      # Additional NAS: its SNMP is read by this NAS's snmp-exporter over the
+      # network. It must use the same SNMPv3 user and passwords as in snmp.yml.
+      # Over a slow or remote link the SNMP walk can take 5-10 s: if the
+      # target flaps, give this job scrape_timeout: 14s. Keep the 15s interval:
+      # the dashboard's 1m rate windows need it.
+      # - targets: ['192.168.1.2']
+      #   labels:
+      #     host: secondary
     metrics_path: /snmp
     params:
       module: [synology]
@@ -33,8 +61,17 @@ scrape_configs:
         target_label: __address__
 
   - job_name: 'speedtest'
+    # Each scrape runs a real speed test (about 30 seconds, and it uses your
+    # full bandwidth while it runs), so scrape it rarely and allow it time.
     scrape_interval: 60m
-    scrape_timeout:  60s
+    scrape_timeout: 2m
     metrics_path: /metrics
     static_configs:
       - targets: ['speedtest:9877']
+        labels:
+          host: primary
+      # Additional NAS, only if it is on a different internet line
+      # (additional-nas, --profile speedtest).
+      # - targets: ['192.168.1.2:9877']
+      #   labels:
+      #     host: secondary

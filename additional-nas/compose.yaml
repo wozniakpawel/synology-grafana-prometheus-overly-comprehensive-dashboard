@@ -1,0 +1,88 @@
+# Additional NAS. By default only node-exporter runs here: the main NAS's
+# Prometheus scrapes it on port 9100 and reads this NAS's SNMP data through its
+# own snmp-exporter, so this NAS runs no database and nothing is written to its
+# disks.
+#
+# Optional services (start them with a compose profile, see the README):
+#   --profile docker     cAdvisor, if this NAS runs containers you want to see
+#   --profile speedtest  speedtest exporter, if this NAS is on a different
+#                        internet line from the main NAS
+#
+# Security: these exporters have no authentication, and cAdvisor reads the
+# whole filesystem and the Docker socket (read-only). Their ports (9100, 8080,
+# 9877) must be reachable only from the main NAS: allow the main NAS's IP and
+# deny everyone else in the DSM firewall (see the README). The ports listen on
+# every address of this NAS by default; to listen on one LAN address only, put
+# EXPORTER_BIND=192.168.1.2 (this NAS's own IP) in a .env file next to this file.
+
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --collector.disable-defaults
+      - --collector.stat
+      - --collector.time
+      - --collector.cpu
+      - --collector.loadavg
+      - --collector.hwmon
+      - --collector.meminfo
+      - --collector.diskstats
+    container_name: Node_Exporter
+    hostname: nodeexporter
+    ports:
+      - "${EXPORTER_BIND:-0.0.0.0}:9100:9100"
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    user: user_id:group_id
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:9100/ || exit 1
+    restart: unless-stopped
+
+  cadvisor:
+    profiles: [docker]
+    image: ghcr.io/google/cadvisor:0.61.1
+    command:
+      - '--docker_only=true'
+      # Only the metric groups the dashboard uses (no process, disk or other groups).
+      - '--enable_metrics=cpu,memory,network'
+      # Do not turn container labels and environment variables into metric labels.
+      - '--store_container_labels=false'
+    container_name: cAdvisor
+    hostname: cadvisor
+    ports:
+      - "${EXPORTER_BIND:-0.0.0.0}:8080:8080"
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  speedtest_exporter:
+    profiles: [speedtest]
+    image: ghcr.io/wozniakpawel/synology-speedtest-exporter:1.0.0
+    # To build it on the NAS instead, see main-nas/compose.yaml.
+    container_name: speedtest_exporter
+    hostname: speedtest
+    ports:
+      - "${EXPORTER_BIND:-0.0.0.0}:9877:9877"
+    mem_limit: 128m
+    cpu_shares: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    user: user_id:group_id
+    environment:
+      # Pin a speedtest.net server by its ID; 0 = nearest server.
+      SPEEDTEST_SERVER_ID: 0
+    restart: unless-stopped
